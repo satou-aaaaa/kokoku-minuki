@@ -64,6 +64,12 @@ const G = createRequire(import.meta.url)(path.join(root, "gen.js"));
   }
   check("今日の5枚（やさしい2・ふつう2・むずかしい1・種類は重ねない・問題なし1〜2枚）と上級（ふつう・むずかしいから3枚・今日と別の種類・問題なし0〜1枚）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
   check("2か月のうちに13種類が全部出る・前の日と同じ組の日が少ない", cover.size === 13 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  { // 2026-12-24 からの上級は前の日の上級と同じ種類を出さない。12/23 までの日の上級は変えない（2026-12-22 磨く回：前は31%が前の日と同じ種類）
+    const kinds = (d) => G.hardTags(d).map((t) => t.split("|")[0]), same = [];
+    for (let i = 1; i < 365 * 3; i++) { const d = new Date(Date.parse("2026-12-24") + i * 864e5).toISOString().slice(0, 10), y = new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10); if (kinds(d).some((k) => kinds(y).includes(k))) same.push(d); }
+    const old = ["2026-12-09", "2026-11-17", "2026-12-22", "2026-12-23"].map((d) => G.hardTags(d).join()).join(";");
+    check("上級は2026-12-24から前の日の上級と同じ種類を出さない・12/23までの日の上級は元のまま", same.length === 0 && old === "genryo|2026-12-09:h0|x,uriage|2026-12-09:h1|x,konkyo|2026-12-09:h2|x;uriage|2026-11-17:h0|x,saiyasu|2026-11-17:h1|x,konkyo|2026-11-17:h2|x;kigen|2026-12-22:h0|o,muryo|2026-12-22:h1|x,kukan|2026-12-22:h2|x;kigen|2026-12-23:h0|x,muryo|2026-12-23:h1|o,konkyo|2026-12-23:h2|x", `${same.length}日`);
+  }
   // 過去の日の広告を変えない：はじめの日の5枚を固定して見る（gen.js を変えて変わったら、PR に一言書いてからここを直す）
   check("第1回（2026-11-07）の5枚が変わっていない", G.dailyTags("2026-11-07").join() === "stema|2026-11-07:d0|x,nijuu|2026-11-07:d1|o,kigen|2026-11-07:d2|x,muryo|2026-11-07:d3|x,konkyo|2026-11-07:d4|x");
   // 中身（店・商品・押せる所の文・答え・メモ）まで固定値と比べる（2026-11-07 CodeRabbit）

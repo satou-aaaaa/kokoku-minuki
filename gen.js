@@ -219,12 +219,33 @@
     return ids.map((id, i) => `${id}|${date}:d${i}|${okAt.includes(i) ? "o" : "x"}`);
   }
   // 上級の3枚（ふつう・むずかしいから、今日の5枚と別の種類。ヒントなし）。問題なしは0〜1枚
-  function hardTags(date) {
+  function hardOld(date) {
     const used = dailyTags(date).map((t) => t.split("|")[0]), R = rng(seedOf("hard:" + date));
     const pool = [...kindsOf(1), ...kindsOf(2)].filter((x) => !used.includes(x));
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const okAt = R() < 0.5 ? ri(R, 0, 2) : -1;
     return pool.slice(0, 3).map((id, i) => `${id}|${date}:h${i}|${i === okAt ? "o" : "x"}`);
+  }
+  // 2026-12-24 からの上級は、前の日の上級に出た種類を出さず、前の2日に出ていない種類を先に選ぶ（それより前の日は変えない）。
+  // 前のやり方では上級の31%が前の日の上級と同じ種類だった（2026-12-22 磨く回）。ふつう・むずかしいの9種類から、今日の5枚の3つと前の日の3つを除いても3つ以上残る。
+  const NEW_HARD = "2026-12-24", hmemo = {};
+  const dayAdd = (date, n) => new Date(Date.parse(date + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  function hardTags(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || isNaN(Date.parse(date)) || date < NEW_HARD) return hardOld(date);
+    if (hmemo[date]) return hmemo[date].slice();
+    let d = NEW_HARD; while (hmemo[d] && d < date) d = dayAdd(d, 1); // 覚えている日の次から、1日ずつ作る（前の日を呼び返さない）
+    for (; d <= date; d = dayAdd(d, 1)) {
+      const kOf = (x) => (x < NEW_HARD ? hardOld(x) : hmemo[x]).map((t) => t.split("|")[0]);
+      const y1 = new Set(kOf(dayAdd(d, -1))), y2 = new Set(kOf(dayAdd(d, -2)));
+      const used = dailyTags(d).map((t) => t.split("|")[0]), R = rng(seedOf("hard:" + d));
+      const all = [...kindsOf(1), ...kindsOf(2)].filter((x) => !used.includes(x));
+      for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+      const pool = all.filter((x) => !y1.has(x));
+      const okAt = R() < 0.5 ? ri(R, 0, 2) : -1;
+      const h = [...pool.filter((x) => !y2.has(x)), ...pool.filter((x) => y2.has(x)), ...all.filter((x) => y1.has(x))].slice(0, 3);
+      hmemo[d] = h.map((id, i) => `${id}|${d}:h${i}|${i === okAt ? "o" : "x"}`);
+    }
+    return hmemo[date].slice();
   }
 
   const KOKOKU = { KINDS, BY, LV, RULES, SRC, SHOPS, P, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags };
